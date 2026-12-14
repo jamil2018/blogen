@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 env:
-  NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+  NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54329
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: public-anon-key-for-ci
   PLAYWRIGHT_PORT: "3100"
 
@@ -36,4 +36,9 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - run: npm run e2e
+      - name: Run browser tests with the local Supabase fixture
+        run: |
+          node tests/e2e/supabase-fixture.mjs &
+          fixture_pid=$!
+          trap 'kill "$fixture_pid"' EXIT
+          npm run e2e

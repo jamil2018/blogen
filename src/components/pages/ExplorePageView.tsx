@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CaretDown, MagnifyingGlass, X } from "@phosphor-icons/react";
@@ -51,14 +51,17 @@ export default function ExplorePageView({
     [searchParams],
   );
 
-  const [draft, setDraft] = useState<ExploreFilters>(initialFilters);
+  const [draftSource, setDraftSource] = useState(activeFilters);
+  const [draft, setDraft] = useState(activeFilters);
   const [advancedOpen, setAdvancedOpen] = useState(
     () => hasAdvancedFilters(initialFilters) || Boolean(initialFilters.q),
   );
 
-  useEffect(() => {
+  // Reset pending edits on navigation, preserving them across unrelated renders.
+  if (!exploreFiltersEqual(draftSource, activeFilters)) {
+    setDraftSource(activeFilters);
     setDraft(activeFilters);
-  }, [activeFilters]);
+  }
 
   const categoryOptions = useMemo(
     () =>

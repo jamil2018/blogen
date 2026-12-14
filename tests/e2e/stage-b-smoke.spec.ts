@@ -10,15 +10,28 @@ test.describe("Stage B smoke", () => {
 
   test("site header hides personal nav when signed out", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("link", { name: "Following" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Library" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Explore" })).toBeVisible();
+    const header = page.getByRole("banner");
+    await expect(header.getByRole("link", { name: "Following" })).toHaveCount(0);
+    await expect(header.getByRole("link", { name: "Library" })).toHaveCount(0);
+    await expect(header.getByRole("link", { name: "Explore" })).toBeVisible();
   });
 
   test("explore page loads with filterable catalog", async ({ page }) => {
     await page.goto("/explore");
     await expect(page.getByRole("heading", { name: "Explore" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Filters" })).toBeVisible();
+  });
+
+  test("Explore restores the URL filters after back navigation", async ({ page }) => {
+    await page.goto("/explore?q=first");
+    const search = page.getByRole("textbox", { name: "Search posts by title, summary, or description" });
+    await expect(search).toHaveValue("first");
+    await search.fill("second");
+    await search.press("Enter");
+    await expect(page).toHaveURL(/\/explore\?q=second$/);
+    await search.fill("unsaved");
+    await page.goBack();
+    await expect(search).toHaveValue("first");
   });
 
   test("policy and explore remain reachable after Stage B", async ({ page }) => {
