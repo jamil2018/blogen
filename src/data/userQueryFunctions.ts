@@ -1,4 +1,4 @@
-import { signIn, signUp, type SignUpInput } from "../actions/auth";
+import { signIn, signUp, type SignInInput, type SignUpInput } from "../actions/auth";
 import {
   deleteUsersByIds,
   getAllUsers as getAllUsersAction,
@@ -10,7 +10,11 @@ import {
   type ProfileInput,
 } from "../actions/users";
 
-export const signInUser = signIn;
+// Keep React Query's mutation context out of the server action arguments.
+export function signInUser(input: SignInInput) {
+  return signIn(input);
+}
+
 export const getAllUsers = getAllUsersAction;
 export const getLatestUsers = getLatestUsersAction;
 export const getUserById = getUserByIdAction;

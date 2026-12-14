@@ -23,7 +23,7 @@ export default function FormField({
   onBlur,
 }: FormFieldProps) {
   return (
-    <TextField name={name} isInvalid={Boolean(error)}>
+    <TextField autoComplete={name === "identifier" ? "username" : undefined} name={name} isInvalid={Boolean(error)}>
       <Label>{label}</Label>
       <Input
         id={name}

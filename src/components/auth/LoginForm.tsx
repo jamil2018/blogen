@@ -1,5 +1,6 @@
 "use client";
 
+import { safeNext } from "../../lib/auth-redirect";
 import { useFormik } from "formik";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -12,10 +13,7 @@ import { signInUser } from "../../data/userQueryFunctions";
 import { useState } from "react";
 
 const schema = yup.object({
-  email: yup
-    .string()
-    .required("This field is required")
-    .email("Please enter a valid email address"),
+  identifier: yup.string().trim().required("This field is required"),
   password: yup.string().required("This field is required"),
 });
 
@@ -34,25 +32,30 @@ export default function LoginForm({
 }: LoginFormProps) {
   const [showError, setShowError] = useState(Boolean(error));
   const [errorDetail, setErrorDetail] = useState(
-    error ?? "Incorrect email or password"
+    error ?? "Incorrect email, username or password"
   );
   const router = useRouter();
 
   const mutation = useMutation({
     mutationFn: signInUser,
     onSuccess: (data) => {
+      if ("error" in data) {
+        setShowError(true);
+        setErrorDetail(data.error);
+        return;
+      }
+      router.replace(data.isAdmin ? "/admin" : safeNext(next));
       router.refresh();
-      router.push(data.isAdmin ? "/admin" : next);
       onSuccess?.();
     },
-    onError: (error: Error) => {
+    onError: () => {
       setShowError(true);
-      setErrorDetail(error.message);
+      setErrorDetail("Sign-in unavailable. Please try again later.");
     },
   });
 
   const formik = useFormik({
-    initialValues: { email: "", password: "" },
+    initialValues: { identifier: "", password: "" },
     validationSchema: schema,
     onSubmit: (values) => mutation.mutate(values),
   });
@@ -62,7 +65,7 @@ export default function LoginForm({
       <header>
         <h2 className="text-xl font-semibold tracking-tight text-ink">Sign in</h2>
         <p className="mt-1.5 text-sm text-muted">
-          Use your email or Google account.
+          Use your email, unique profile name or Google account.
         </p>
       </header>
 
@@ -77,15 +80,14 @@ export default function LoginForm({
 
       <form onSubmit={formik.handleSubmit} className="space-y-4">
         <FormField
-          label="Email"
-          name="email"
-          type="email"
-          value={formik.values.email}
+          label="Email or username"
+          name="identifier"
+          value={formik.values.identifier}
           onChange={formik.handleChange}
           onBlur={formik.handleBlur}
           error={
-            formik.touched.email && formik.errors.email
-              ? String(formik.errors.email)
+            formik.touched.identifier && formik.errors.identifier
+              ? String(formik.errors.identifier)
               : undefined
           }
         />

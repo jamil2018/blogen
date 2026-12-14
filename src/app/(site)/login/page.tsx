@@ -1,3 +1,4 @@
+import { safeNext } from "../../../lib/auth-redirect";
 import type { Metadata } from "next";
 import AuthPageShell from "../../../components/auth/AuthPageShell";
 import LoginForm from "../../../components/auth/LoginForm";
@@ -12,10 +13,7 @@ type LoginPageProps = {
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
-  const next =
-    params.next?.startsWith("/") && !params.next.startsWith("//")
-      ? params.next
-      : "/user/dashboard";
+  const next = safeNext(params.next);
 
   return (
     <AuthPageShell>

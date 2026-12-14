@@ -1,5 +1,6 @@
 "use client";
 
+import { safeNext } from "../../lib/auth-redirect";
 import { useState } from "react";
 import { GoogleLogo } from "@phosphor-icons/react";
 import { Alert, Button } from "@heroui/react";
@@ -20,13 +21,13 @@ export default function OAuthButtons({
     setError(null);
 
     const supabase = createClient();
-    const safeNext =
-      next.startsWith("/") && !next.startsWith("//") ? next : "/user/dashboard";
-    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
+    const redirectTo = new URL("/auth/callback", window.location.origin);
+    const destination = safeNext(next);
+    if (destination !== "/user/dashboard") redirectTo.searchParams.set("next", destination);
 
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo },
+      options: { redirectTo: redirectTo.href },
     });
 
     if (oauthError) {

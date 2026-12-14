@@ -1,5 +1,7 @@
 "use server";
 
+import { authOrigin } from "../lib/auth-redirect";
+import { createAdminClient } from "../lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { createClient } from "../lib/supabase/server";
 import { getCurrentUser } from "../lib/db/auth";
@@ -24,10 +26,12 @@ export type SignUpResult =
 
 export async function signUp(input: SignUpInput): Promise<SignUpResult> {
   const supabase = await createClient();
+  const origin = authOrigin(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000");
   const { data, error } = await supabase.auth.signUp({
     email: input.email,
     password: input.password,
     options: {
+      emailRedirectTo: new URL("/auth/callback", origin).href,
       data: { name: input.name },
     },
   });
@@ -45,25 +49,52 @@ export async function signUp(input: SignUpInput): Promise<SignUpResult> {
   return { status: "authenticated", user };
 }
 
-export async function signIn({
-  email,
-  password,
-}: {
-  email: string;
-  password: string;
-}): Promise<User> {
+export type SignInInput = { identifier: string; password: string };
+
+async function loginEmail(identifier: string) {
+  if (identifier.includes("@")) return identifier;
+
+  // Profile names can be shared and profile email is independently editable.
+  // Only resolve an unambiguous name to its verified Auth identity.
+  const admin = createAdminClient();
+  const { data: matches, error } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("name", identifier)
+    .limit(2);
+  if (error) throw error;
+  if (matches.length !== 1) return null;
+
+  const { data, error: lookupError } = await admin.auth.admin.getUserById(matches[0].id);
+  if (lookupError) throw lookupError;
+  return data.user.email;
+}
+
+export async function signIn({ identifier, password }: SignInInput) {
+  const invalid = { error: "Invalid email, username or password. If your name is shared, use your email." };
+  if (typeof identifier !== "string" || !identifier.trim() ||
+      typeof password !== "string" || !password) return invalid;
+
+  const email = await loginEmail(identifier.trim());
+  if (!email) return invalid;
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
-    const message = error.message.toLowerCase().includes("confirm")
-      ? "Confirm your email before signing in."
-      : "Invalid email or password";
-    throw authError(message, 401);
+    if (error.code === "email_not_confirmed") {
+      return { error: "Confirm your email before signing in." };
+    }
+    if (error.status === 429) return { error: "Too many attempts. Try again later." };
+    if (!error.status || error.status >= 500) return { error: "Sign-in unavailable. Try again later." };
+    return invalid;
   }
-  const user = await getCurrentUser();
-  if (!user) throw authError("Invalid email or password", 401);
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("is_admin")
+    .eq("id", data.user.id)
+    .maybeSingle();
   revalidatePath("/", "layout");
-  return user;
+  return { isAdmin: profile?.is_admin ?? false };
 }
 
 export async function signOut() {
